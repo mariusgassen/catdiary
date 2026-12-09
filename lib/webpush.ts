@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { db } from "@/lib/db";
 
 const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY;
@@ -7,7 +7,7 @@ const VAPID_CONTACT = process.env.VAPID_CONTACT ?? "mailto:admin@example.com";
 
 let configured = false;
 if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
-  webpush.setVapidDetails(VAPID_CONTACT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  setVapidDetails(VAPID_CONTACT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
   configured = true;
 }
 
@@ -41,7 +41,7 @@ export async function sendPushToUser(userId: string, payload: object) {
   await Promise.allSettled(
     subs.map(async (currentSub) => {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           { endpoint: currentSub.endpoint, keys: { p256dh: currentSub.p256dh, auth: currentSub.auth } },
           JSON.stringify(payload),
         );
