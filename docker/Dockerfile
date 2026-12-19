@@ -13,8 +13,10 @@ RUN npm run build
 
 FROM base AS runner
 ENV NODE_ENV=production
+# Remove npm/corepack from the runtime image (they are unused at runtime and bundle vulnerable tar/glob/minimatch)
 RUN groupadd --system --gid 1001 nodejs \
-    && useradd --system --uid 1001 --gid nodejs nextjs
+    && useradd --system --uid 1001 --gid nodejs nextjs \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

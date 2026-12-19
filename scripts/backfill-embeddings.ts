@@ -3,7 +3,8 @@
  * currently have embedding = NULL.
  *
  * Run inside the container (after `prisma migrate deploy`):
- *   npm run backfill-embeddings
+ *   ./node_modules/.bin/tsx scripts/backfill-embeddings.ts
+ * (or locally: `npm run backfill-embeddings`)
  */
 import "dotenv/config";
 import { db } from "@/lib/db";
