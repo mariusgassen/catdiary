@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { MAX_PHOTOS_PER_ENTRY } from "@/lib/photo-urls";
+import { isOwnedCatEntryPhotoKey } from "@/lib/storage";
 import { createNotification } from "@/lib/notifications";
 import type { FrameStyle } from "@/lib/frames";
 import type { ReactionBreakdown, ReactionKind } from "@/lib/reactions";
@@ -59,6 +60,15 @@ export class CatEntryPhotoCountError extends Error {}
 export async function createCatEntry(input: CreateCatEntryInput) {
   if (input.photos.length < 1 || input.photos.length > MAX_PHOTOS_PER_ENTRY) {
     throw new CatEntryPhotoCountError(`an entry needs 1–${MAX_PHOTOS_PER_ENTRY} photos`);
+  }
+
+  for (const photo of input.photos) {
+    if (
+      !isOwnedCatEntryPhotoKey(input.ownerId, photo.photoKey) ||
+      (photo.thumbKey != null && !isOwnedCatEntryPhotoKey(input.ownerId, photo.thumbKey))
+    ) {
+      throw new CatEntryForbiddenError();
+    }
   }
 
   // You can only file a new sighting under one of your own cats.
