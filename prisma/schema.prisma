@@ -15,7 +15,7 @@ model User {
   passwordHash  String?   @map("password_hash") // nullable: OAuth-only users have no password
   displayName   String?   @map("display_name") // nullable: the username is the display fallback
   bio           String?
-  avatarKey     String?   @map("avatar_key") // MinIO object key
+  avatarKey     String?   @map("avatar_key") // S3 object key
   image         String? // adapter convention: avatar URL from OAuth profile
   isPrivate     Boolean   @default(false) @map("is_private")
   isAdmin       Boolean   @default(false) @map("is_admin") // grants access to the admin insights dashboard
@@ -265,8 +265,8 @@ model EntryView {
 model CatEntryPhoto {
   id         String  @id @default(cuid())
   catEntryId String  @map("cat_entry_id")
-  photoKey   String  @map("photo_key") // MinIO object key (original)
-  thumbKey   String? @map("thumb_key") // MinIO object key (sharp-generated thumbnail)
+  photoKey   String  @map("photo_key") // S3 object key (original)
+  thumbKey   String? @map("thumb_key") // S3 object key (sharp-generated thumbnail)
   position   Int     @default(0)
 
   catEntry CatEntry @relation(fields: [catEntryId], references: [id], onDelete: Cascade)

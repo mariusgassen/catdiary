@@ -6,9 +6,9 @@ Guidance for Claude Code (and other contributors) working on Cat Diary.
 
 The initial scaffold has landed and the mobile-first redesign is live: a Next.js
 (App Router) app with Auth.js (credentials + optional Google/Apple/Facebook
-social login), Prisma/Postgres, MinIO-backed photo upload with sharp
+social login), Prisma/Postgres, S3 (Garage)-backed photo upload with sharp
 thumbnailing, the core `CatEntry` create/list loop, Follow + a basic feed, and a
-docker-compose stack (`web`/`db`/`minio`).
+docker-compose stack (`web`/`db`/`garage`).
 
 **Mobile design shipped — "field journal" design language:** the UI is styled
 as a naturalist's notebook, not a photo-sharing feed clone. Sunny cream palette
@@ -394,9 +394,9 @@ notifications, etc.) until there's a concrete feature that needs them.
 | Database | **PostgreSQL** | Reliable relational store; lat/lng as plain `Float` columns is enough for now (revisit PostGIS only if geo queries get complex) |
 | ORM | **Prisma** | Type-safe schema/migrations, plays well with Next.js + TypeScript |
 | Auth | **Auth.js (NextAuth)**, JWT session strategy | Email/password credentials provider for open registration. JWT (not database) sessions mean the same login flow issues a token usable as a browser cookie *or* a bearer token for the future native mobile app — no divergent auth code paths later |
-| Object storage | **MinIO** (S3-compatible) | Self-hosted, Coolify-friendly; photos accessed via presigned URLs so the app never proxies binary data |
-| Image processing | **sharp** | Generate thumbnails on upload before storing to MinIO |
-| Deployment | **docker-compose** (`web`, `db`, `minio`) | Deploys directly as a Coolify Docker Compose resource; `web` is a stateless Node container, so scale it horizontally with replicas behind Coolify's proxy if/when load requires it |
+| Object storage | **Garage** (S3-compatible) | Self-hosted single node in the compose stack (`docker/garage`, sets up its bucket and key on start); the app talks to it with the AWS S3 SDK, so any S3 store works |
+| Image processing | **sharp** | Generate thumbnails on upload before storing to S3 |
+| Deployment | **docker-compose** (`web`, `db`, `garage`) | Deploys directly as a Coolify Docker Compose resource; `web` is a stateless Node container, so scale it horizontally with replicas behind Coolify's proxy if/when load requires it |
 
 ## API design for multi-client support
 
@@ -430,7 +430,7 @@ app/                      # Next.js App Router routes (pages + API route handler
 prisma/
   schema.prisma           # data model
   migrations/             # generated migration history
-lib/                      # shared server logic: db client, auth config, storage (MinIO) helpers
+lib/                      # shared server logic: db client, auth config, storage (S3) helpers
 components/               # shared React components
 public/                   # static assets
 docker/                   # Dockerfile(s), compose-related config
@@ -449,7 +449,7 @@ model User {
   username    String?  @unique // required for credentials accounts, set at registration
   displayName String?  // optional — the UI falls back to username
   bio         String?
-  avatarKey   String?  // MinIO object key
+  avatarKey   String?  // S3 object key
   isPrivate   Boolean  @default(false)
   catEntries  CatEntry[]
   // ...Auth.js account/session relations
@@ -472,8 +472,8 @@ model CatEntry {
 model CatEntryPhoto {
   id         String  @id @default(cuid())
   catEntryId String
-  photoKey   String  // MinIO object key (original)
-  thumbKey   String? // MinIO object key (thumbnail)
+  photoKey   String  // S3 object key (original)
+  thumbKey   String? // S3 object key (thumbnail)
   position   Int     @default(0)
 }
 
@@ -517,7 +517,7 @@ Treat this as a sketch to refine during implementation, not a final schema.
 
 ```bash
 cp .env.example .env
-docker compose up              # starts web, db, minio
+docker compose up              # starts web, db, garage
 docker compose exec web npx prisma migrate dev   # apply/create migrations
 docker compose exec web npx prisma db seed       # seed sample data (if/when a seed script exists)
 ```
@@ -535,17 +535,17 @@ See the `catdiary-dev` and `catdiary-db-migration` skills for detailed workflows
 - **Keep env var names consistent across docker-compose and application code**:
   the names on the left-hand side of `environment:` in docker-compose are what
   the app reads via `process.env`. Don't introduce aliases (e.g. a
-  `MINIO_ACCESS_KEY` that shadows `MINIO_ROOT_USER`) — use the same name
+  `S3_ACCESS_KEY` that shadows `S3_ACCESS_KEY_ID`) — use the same name
   everywhere so there's only one variable to set per concern.
 
 ## Deployment notes (Coolify / docker-compose)
 
 - The compose file defines three services: `web` (Next.js, built from a
-  Dockerfile), `db` (postgres image), `minio` (minio image)
+  Dockerfile), `db` (postgres image), `garage` (built from `docker/garage`)
 - **Persistent volumes are required** for `db` (Postgres data directory) and
-  `minio` (object storage directory) — without them, data is lost on redeploy
+  `garage` (object storage directory) — without them, data is lost on redeploy
 - Required environment variables/secrets (document them in `.env.example` as
   they're introduced): database connection string, `AUTH_SECRET`,
-  `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` (or access/secret keys), and the
+  `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`, and the
   public base URL the app is served from
 - See the `catdiary-deploy` skill for the pre-deploy checklist
