@@ -1,25 +1,34 @@
 import { NextResponse } from "next/server";
-import { getObject } from "@/lib/storage";
+import { requireUserId, UnauthorizedError } from "@/lib/auth-helpers";
+import { getAuthorizedPhoto } from "@/lib/photos";
+import { isValidObjectKey } from "@/lib/storage";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ key: string[] }> }) {
-  const { key } = await params;
-  const objectKey = key.join("/");
-
+  let viewerId: string;
   try {
-    const object = await getObject(objectKey);
-    if (!object.Body) {
-      return new NextResponse(null, { status: 404 });
+    viewerId = await requireUserId();
+  } catch (err) {
+    if (err instanceof UnauthorizedError) {
+      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
-
-    const headers = new Headers();
-    if (object.ContentType) headers.set("Content-Type", object.ContentType);
-    if (object.ContentLength) headers.set("Content-Length", String(object.ContentLength));
-    headers.set("Cache-Control", "private, max-age=3600");
-
-    return new NextResponse(object.Body.transformToWebStream(), { headers });
-  } catch (err: unknown) {
-    const code = (err as { Code?: string; name?: string }).Code ?? (err as { name?: string }).name;
-    if (code === "NoSuchKey") return new NextResponse(null, { status: 404 });
     throw err;
   }
+
+  const { key } = await params;
+  const objectKey = key.join("/");
+  if (!isValidObjectKey(objectKey)) {
+    return new NextResponse(null, { status: 404 });
+  }
+
+  const object = await getAuthorizedPhoto(viewerId, objectKey);
+  if (!object?.Body) {
+    return new NextResponse(null, { status: 404 });
+  }
+
+  const headers = new Headers();
+  if (object.ContentType) headers.set("Content-Type", object.ContentType);
+  if (object.ContentLength) headers.set("Content-Length", String(object.ContentLength));
+  headers.set("Cache-Control", "private, max-age=3600");
+
+  return new NextResponse(object.Body.transformToWebStream(), { headers });
 }

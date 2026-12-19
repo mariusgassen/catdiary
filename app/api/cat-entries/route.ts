@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import {
+  CatEntryForbiddenError,
   createCatEntry,
   listCatEntriesForViewer,
   storeCatEntryEmbedding,
@@ -97,7 +98,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "INVALID_INPUT", issues: parsed.error.issues }, { status: 400 });
   }
 
-  const entry = await createCatEntry({ ownerId, ...parsed.data });
+  let entry;
+  try {
+    entry = await createCatEntry({ ownerId, ...parsed.data });
+  } catch (err) {
+    if (err instanceof CatEntryForbiddenError) {
+      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    }
+    throw err;
+  }
 
   // Generate and store embedding in background — does not block the response.
   // The cover photo (first one) represents the entry.
