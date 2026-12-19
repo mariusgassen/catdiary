@@ -26,6 +26,19 @@ export function generateObjectKey(ownerId: string, extension: string): string {
   return `cat-entries/${ownerId}/${randomUUID()}.${extension}`;
 }
 
+/** Validates that a storage key is a clean relative path with no traversal segments. */
+export function isValidObjectKey(objectKey: string): boolean {
+  if (!objectKey || objectKey.startsWith("/") || objectKey.endsWith("/")) return false;
+  if (objectKey.includes("\\") || objectKey.includes("\0")) return false;
+  const segments = objectKey.split("/");
+  return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
+}
+
+/** True when `objectKey` is a valid key scoped to `ownerId`'s cat-entries upload prefix. */
+export function isOwnedCatEntryPhotoKey(ownerId: string, objectKey: string): boolean {
+  return Boolean(ownerId) && isValidObjectKey(objectKey) && objectKey.startsWith(`cat-entries/${ownerId}/`);
+}
+
 export function thumbnailKeyFor(photoKey: string): string {
   return photoKey.replace(/(\.[^./]+)$/, "-thumb$1");
 }
