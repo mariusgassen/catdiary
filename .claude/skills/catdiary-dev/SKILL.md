@@ -1,23 +1,22 @@
 ---
 name: catdiary-dev
-description: Start, stop, and work with the Cat Diary local development stack (Next.js web app, Postgres, MinIO via docker compose). Use when the user wants to run the app locally, view logs, restart a service, reset the database, or troubleshoot the dev environment.
+description: Start, stop, and work with the Cat Diary local development stack (Next.js web app, Postgres, Garage via docker compose). Use when the user wants to run the app locally, view logs, restart a service, reset the database, or troubleshoot the dev environment.
 ---
 
 # Cat Diary local dev stack
 
 Cat Diary runs locally as three docker-compose services: `web` (Next.js),
-`db` (Postgres), and `minio` (S3-compatible object storage).
+`db` (Postgres), and `garage` (S3-compatible object storage).
 
 ## First-time setup
 
 ```bash
-cp .env.example .env     # fill in DB password, AUTH_SECRET, MinIO keys
+cp .env.example .env     # fill in DB password, AUTH_SECRET, S3 key
 docker compose up -d
 docker compose exec web npx prisma migrate deploy
 ```
 
-The app is then available at http://localhost:3000 and the MinIO console at
-http://localhost:9001.
+The app is then available at http://localhost:3000.
 
 ## Everyday commands
 
@@ -70,9 +69,9 @@ matters — this is destructive and not reversible.
 - **Port already in use** (3000, 5432, 9000/9001): another process is bound to
   that port. Stop it, or override the host port mapping in `docker-compose.yml`
   / an override file.
-- **`web` can't reach `db` or `minio`**: confirm service names match the
+- **`web` can't reach `db` or `garage`**: confirm service names match the
   hostnames used in connection strings/env vars (compose gives each service a
-  DNS name matching its key, e.g. `db`, `minio`) and that all three containers
+  DNS name matching its key, e.g. `db`, `garage`) and that all three containers
   are `Up` (`docker compose ps`).
 - **Schema out of sync / Prisma client errors**: run
   `docker compose exec web npx prisma generate` and re-apply migrations
