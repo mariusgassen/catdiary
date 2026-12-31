@@ -15,13 +15,27 @@ updates:
       types:
         patterns:
           - "@types/*"
+    ignore:
+      # Prisma 8 is a breaking ORM rewrite (no @prisma/client / prisma generate; @auth/prisma-adapter expects Prisma 7)
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
+      # eslint-config-next bundles typescript-eslint@8, which does not yet support TypeScript 7
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
-  - package-ecosystem: "docker"
+  - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
       interval: "weekly"
 
   - package-ecosystem: "docker"
     directory: "/docker"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "docker"
+    directory: "/docker/garage"
     schedule:
       interval: "weekly"
